@@ -3,9 +3,11 @@ package com.github.caster.solutions.y2026;
 import com.github.caster.shared.BaseSolution2;
 import com.github.caster.shared.Expectations;
 import com.github.caster.shared.map.ResettableMap;
+import com.github.caster.shared.map.ResettableMap.Cell;
+import lombok.With;
 import lombok.val;
 
-import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.Stream;
 
 import static com.github.caster.shared.Expectations.expect;
 import static com.github.caster.shared.input.InputLoader.InputType.EXAMPLE;
@@ -13,6 +15,8 @@ import static com.github.caster.shared.input.InputLoader.InputType.EXAMPLE2;
 import static com.github.caster.shared.input.InputLoader.InputType.EXAMPLE3;
 import static com.github.caster.shared.input.InputLoader.InputType.EXAMPLE4;
 import static com.github.caster.shared.input.InputLoader.InputType.INPUT;
+import static java.lang.Math.max;
+import static java.util.stream.IntStream.range;
 
 public final class Day3 extends BaseSolution2 {
 
@@ -25,65 +29,49 @@ public final class Day3 extends BaseSolution2 {
             .alsoExpect(INPUT).toSolveTo(371).andPart(2).toSolveTo(1_907);
     }
 
+    private record Square(Cell topLeft, int size, @With int rotation) {
+
+        Square(final Cell topLeft, final int size) {
+            this(topLeft, size, 0);
+        }
+
+        static Stream<Square> streamUnrotatedOn(final ResettableMap map) {
+            return map.stream().flatMap(cell ->
+                range(1, map.numRows - max(cell.x(), cell.y()))
+                    .mapToObj(squareSize -> new Square(cell, squareSize)));
+        }
+
+        boolean isOn(final ResettableMap map) {
+            return map.get(topLeft.y(), topLeft.x() + rotation) == '#'
+                && map.get(topLeft.y() + rotation, topLeft.x() + size) == '#'
+                && map.get(topLeft.y() + size - rotation, topLeft.x()) == '#'
+                && map.get(topLeft.y() + size, topLeft.x() + size - rotation) == '#';
+        }
+
+        Stream<Square> streamRotations() {
+            return range(0, size).mapToObj(this::withRotation);
+        }
+
+    }
+
     @Override
     protected long part1() {
-        val mapRef = new AtomicReference<ResettableMap>();
-        read.with(sections -> mapRef.set(sections.next().map()));
-
-        val map = mapRef.get();
-        if (map.numColumns != map.numRows) {
-            throw new IllegalStateException("Map is not square");
-        }
-        val size = map.numRows;
-        int squareCount = 0;
-        for (int squareSize = 1; squareSize <= size; squareSize++) {
-            for (int topLeftX = 0; topLeftX < size - squareSize; topLeftX++) {
-                for (int topLeftY = 0; topLeftY < size - squareSize; topLeftY++) {
-                    if (map.get(topLeftY, topLeftX) == '#'
-                            && map.get(topLeftY, topLeftX + squareSize) == '#'
-                            && map.get(topLeftY + squareSize, topLeftX) == '#'
-                            && map.get(topLeftY + squareSize, topLeftX + squareSize) == '#') {
-                        squareCount++;
-                    }
-                }
-            }
-        }
-        return squareCount;
+        val map = read.sections().findFirst().orElseThrow().map();
+        return Square.streamUnrotatedOn(map)
+            .filter(square -> square.isOn(map))
+            .count();
     }
 
     @Override
     protected long part2() {
-        val mapRef = new AtomicReference<ResettableMap>();
-        read.with(sections -> {
-            if (read.inputType() != INPUT) {
-                sections.next();
-            }
-            if (sections.hasNext()) {
-                mapRef.set(sections.next().map());
-            }
-        });
-
-        val map = mapRef.get();
-        if (map.numColumns != map.numRows) {
-            throw new IllegalStateException("Map is not square");
-        }
-        val size = map.numRows;
-        int squareCount = 0;
-        for (int squareSize = 1; squareSize <= size; squareSize++) {
-            for (int topLeftX = 0; topLeftX < size - squareSize; topLeftX++) {
-                for (int topLeftY = 0; topLeftY < size - squareSize; topLeftY++) {
-                    for (int rotation = 0; rotation < squareSize; rotation++) {
-                        if (map.get(topLeftY, topLeftX + rotation) == '#'
-                                && map.get(topLeftY + rotation, topLeftX + squareSize) == '#'
-                                && map.get(topLeftY + squareSize - rotation, topLeftX) == '#'
-                                && map.get(topLeftY + squareSize, topLeftX + squareSize - rotation) == '#') {
-                            squareCount++;
-                        }
-                    }
-                }
-            }
-        }
-        return squareCount;
+        val map = read.sections()
+            .skip(read.inputType() == INPUT ? 0 : 1)
+            .findFirst().orElseThrow()
+            .map();
+        return Square.streamUnrotatedOn(map)
+            .flatMap(Square::streamRotations)
+            .filter(square -> square.isOn(map))
+            .count();
     }
 
 }

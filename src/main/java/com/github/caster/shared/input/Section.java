@@ -42,21 +42,23 @@ public final class Section {
         return new Matrix(lines().map(line -> parseLongs(line, splitByRegex))).transposed();
     }
 
+    public Stream<Section> sections() {
+        val sectionSeparatorIndices = Stream.of(
+            IntStream.of(-1),
+            iterateIndicesOf(lines).filter(i -> lines.get(i).isEmpty()),
+            IntStream.of(lines.size())
+        ).flatMapToInt(identity()).toArray();
+        return range(0, sectionSeparatorIndices.length - 1)
+            .mapToObj(i -> lines.subList(sectionSeparatorIndices[i] + 1, sectionSeparatorIndices[i + 1]))
+            .map(Section::new);
+    }
+
     public String string() {
         return lines().collect(joining("\n"));
     }
 
     public void with(final Consumer<Iterator<Section>> sectionConsumer) {
-        val sectionSeparatorIndices = Stream.of(
-                IntStream.of(-1),
-                iterateIndicesOf(lines).filter(i -> lines.get(i).isEmpty()),
-                IntStream.of(lines.size())
-        ).flatMapToInt(identity()).toArray();
-        val sections = range(0, sectionSeparatorIndices.length - 1)
-                .mapToObj(i -> lines.subList(sectionSeparatorIndices[i] + 1, sectionSeparatorIndices[i + 1]))
-                .map(Section::new)
-                .toList();
-        sectionConsumer.accept(sections.iterator());
+        sectionConsumer.accept(sections().toList().iterator());
     }
 
 }
