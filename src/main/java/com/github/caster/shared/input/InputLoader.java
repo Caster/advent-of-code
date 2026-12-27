@@ -51,8 +51,9 @@ public final class InputLoader {
     public enum InputType {
         EXAMPLE,
         EXAMPLE2,
+        EXAMPLE3,
+        EXAMPLE4,
         INPUT
-
     }
 
     private static final Pattern YEAR_PART = Pattern.compile("\\.y(\\d{4})\\.");
